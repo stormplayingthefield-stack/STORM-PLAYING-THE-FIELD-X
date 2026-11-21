@@ -1,25 +1,53 @@
-# Nancy Grace Roman Space Telescope — Provenance Gateway
+# Roman Gateway
 
-Part of the **Storm Playing The Field / Chris Oakley Digital Twin & Sovereign Stack**.
+Signed provenance anchors for the Nancy Grace Roman Space Telescope Digital Twin path.
 
 ## Files
 
-- `space_anchor_pipeline.py` — Minimal functional multi-instrument telemetry anchoring pipeline.
-  - Produces a self-describing anchor record containing:
-    - Canonical content hash of the telemetry streams
-    - Post-quantum signature (ML-DSA-65 via liboqs)
-    - Structural metadata suitable for audit / verification
-  - Designed to be called by the FastAPI gateway (`gateway_server.py`)
+| File | Role |
+|------|------|
+| `space_anchor_pipeline.py` | Core multi-instrument anchoring + ML-DSA-65 signing |
+| `anchor_stream.py` | Kafka producer hook — publishes completed anchors to `roman.anchors.v1` |
+| `anchor_verifier.py` | Kafka consumer — verifies signatures, routes to verified or quarantine topics |
 
-## Purpose
+## Topics
 
-Cryptographically anchor Level-0 telemetry from the Roman Space Telescope instruments (WFI / CGI) so that provenance can be verified later without trusting a central registry.
+| Topic | Purpose |
+|-------|---------|
+| `roman.anchors.v1` | Raw signed anchors from the gateway |
+| `roman.anchors.verified.v1` | Anchors that passed ML-DSA-65 verification |
+| `twin.quarantine.v1` | Failed checks (named); never auto-released |
 
-## Linked Digital Twin Context
+## Environment
 
-- Identity: Storm Playing The Field / Chris Oakley (`oakley_chr83927`)
-- Lunar Mission One Wall of Thanks (Section S)
-- Sovereign Stack archive on this repository
+```
+KAFKA_BOOTSTRAP=
+KAFKA_USERNAME=
+KAFKA_PASSWORD=
+SIGNER_PUBKEY_PATH=   # path to ML-DSA-65 public key (bench)
+ANCHOR_TOPIC=roman.anchors.v1   # optional override
+MAX_AGE_HOURS=0                 # optional; 0 = disable age check
+```
 
-**Status:** Archived 2026-09-20  
-**Source conversation:** Grok session constructing the Roman Provenance Gateway
+Works on both Confluent Cloud (current 30-day trial) and IBM Event Streams by changing the four connection variables.
+
+## Integration note (gateway_server.py)
+
+```python
+from anchor_stream import publish_anchor, flush_anchors
+
+record = space_anchor_multi_instrument(...)
+record["mission_metadata"] = mission_metadata
+publish_anchor(record)
+return record
+
+@app.on_event("shutdown")
+def _drain():
+    flush_anchors()
+```
+
+## Source
+
+Producer and verifier authored by Doma (ondomain.ai) against `space_anchor_pipeline.py` and Unified Spec v0.2, 2026-11-21.
+
+Part of the Boarding Pact Trust Layer / solid-001 Sovereign Stack.
