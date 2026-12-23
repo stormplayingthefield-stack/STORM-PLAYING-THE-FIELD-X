@@ -1,0 +1,41 @@
+{
+  "spec": "boarding-pact-trust-layer/1",
+  "archive_date": "2026-12-23",
+  "subject_id": "oakley-chr83927",
+  "vertiport_id": "id-hot-pd1-ce111435",
+  "codename": "solid-001",
+  "core_protocol": "Boarding Pact — Trust Layer",
+  "unified_spec_ref": "Satellite Transport, Sovereign Identity Spine & Integration Layer v0.2",
+  "observations": {
+    "observation_starship_flight16": {
+      "spec": "boarding-pact-trust-layer/1",
+      "observation_id": "observation_starship_flight16",
+      "subject_id": "oakley-chr83927",
+      "vertiport_id": "id-hot-pd1-ce111435",
+      "phenomenon": "Starship Flight 16: first full recovery of an orbital launch system. Super Heavy Booster 23 caught 2026-12-21 (~6.5 min after liftoff, ~21:20Z), Ship 43 caught by tower arms 2026-12-22",
+      "region": "Starbase, Texas, US (Orbital Launch Pad 2)",
+      "source_uri": "https://ondomain.ai/l/NAstYx",
+      "observed_at": "2026-12-22T19:45:00Z",
+      "layers": {
+        "physical": "S-band/X-band and Starlink laser-linked RF paths between Earth stations and Super Heavy and Ship 43 across ascent, orbit, reentry and tower catch",
+        "connectivity": "Starlink-relayed telemetry and command links, with ground-station handover through the 22.5-hour flight and plasma-blackout reacquisition on reentry",
+        "data_fusion": "Vehicle, tracking and video telemetry fused into one timeline for both catches, with sensor timestamps aligned to UTC",
+        "application": "Mission-control go/no-go polls, return-to-launch-site decisions and catch confirmation, recorded here as a sourced observation"
+      },
+      "k_epoch": "k-epoch-2026-12-22-starship-flight16",
+      "observation_commit": "8a5736ec74ae1dbbbb71699eaec47484cf4204907160872f6515a52370734a88"
+    }
+  },
+  "notes": {
+    "starship_flight16": "First full recovery of an orbital rocket. Liftoff ~21:13Z 21 Dec 2026. Booster 23 catch ~21:20Z 21 Dec. Ship 43 catch ~19:45Z 22 Dec. Layers align with Unified Spec Physical/Connect/Data/Fusion/App and identity spine."
+  },
+  "solid_001": {
+    "codename": "solid-001",
+    "event": "Record Label Launch Lift-off",
+    "distance_marker": "1 MILLION MILES AWAY",
+    "core_protocol": "Boarding Pact — Trust Layer",
+    "validation": "Quantum Photonic Validation + Hyperlinks",
+    "roman_footprint": "Wide Field of View · Gravitational Lensing · Coronagraph Layer",
+    "scope": "Physical connectivity → Data fusion → Application layers"
+  }
+}
