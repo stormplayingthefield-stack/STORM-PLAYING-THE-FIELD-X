@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Query
@@ -11,9 +10,6 @@ from .settings import config_path, required_env
 from .token_store import TokenStore
 
 app = FastAPI(title="Storm X OAuth callback", docs_url=None, redoc_url=None)
-# Development-only, single-process state store. Replace with shared TTL storage before
-# running multiple workers or replicas; see README production checklist.
-_pending: dict[str, tuple[str, float]] = {}
 
 
 def _redirect_uri() -> str:
@@ -31,31 +27,29 @@ def _store() -> TokenStore:
 @app.get("/oauth/start")
 async def oauth_start():
     url, state, verifier = build_authorization_url(_redirect_uri())
-    now = time.time()
-    for key, (_, created) in list(_pending.items()):
-        if now - created > 600:
-            _pending.pop(key, None)
-    _pending[state] = (verifier, now)
+    _store().save_oauth_state(state, verifier, ttl_seconds=600)
     return RedirectResponse(url)
 
 
 @app.get("/oauth/callback")
 async def oauth_callback(
-    state: str = Query(...),
+    state: str = Query(..., min_length=20, max_length=256),
     code: str | None = None,
     error: str | None = None,
 ):
+    pending_verifier = _store().consume_oauth_state(state)
+    if not pending_verifier:
+        raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already used.")
     if error:
-        # Do not reflect provider-supplied error descriptions into the response.
-        _pending.pop(state, None)
         raise HTTPException(status_code=400, detail="X authorisation was declined or failed.")
     if not code:
         raise HTTPException(status_code=400, detail="OAuth callback did not include an authorisation code.")
-    pending = _pending.pop(state, None)
-    if not pending or time.time() - pending[1] > 600:
-        raise HTTPException(status_code=400, detail="OAuth state is invalid or expired.")
     try:
-        tokens = await exchange_code(code, pending[0], _redirect_uri())
+        tokens = await exchange_code(code, pending_verifier, _redirect_uri())
+        granted = set((tokens.get("scope") or "").split())
+        required = {"tweet.read", "users.read", "offline.access"}
+        if not required.issubset(granted) or "tweet.write" in granted:
+            raise ValueError("X returned an unexpected OAuth scope set.")
         _store().save(tokens)
     except Exception as exc:
         # Do not return provider response bodies or credential details to the browser.
