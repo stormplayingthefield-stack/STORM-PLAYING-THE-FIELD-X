@@ -1,5 +1,3 @@
-import json
-
 from cryptography.fernet import Fernet
 
 from x_mcp.token_store import TokenStore
