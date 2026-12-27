@@ -1,6 +1,11 @@
 from urllib.parse import parse_qs, urlparse
 
-from x_mcp.oauth import SCOPES, build_authorization_url, create_pkce_pair
+from x_mcp.oauth import (
+    SCOPES,
+    build_authorization_url,
+    create_pkce_pair,
+    validate_read_only_scopes,
+)
 
 
 def test_pkce_pair_is_s256_compatible():
@@ -25,3 +30,10 @@ def test_authorization_url_requests_only_read_scopes(monkeypatch):
     assert query["code_challenge_method"] == ["S256"]
     assert state
     assert verifier
+
+
+def test_scope_validation_rejects_write_and_unexpected_scopes():
+    assert validate_read_only_scopes(set(SCOPES))
+    assert not validate_read_only_scopes(set(SCOPES) | {"tweet.write"})
+    assert not validate_read_only_scopes(set(SCOPES) | {"like.write"})
+    assert not validate_read_only_scopes({"tweet.read", "users.read"})
