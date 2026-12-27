@@ -1,0 +1,56 @@
+# Storm X MCP
+
+Standalone, read-only X API connector for Storm Playing The Field. The MCP read-tool names and schemas are designed to remain stable if write capability is considered in a future, separately reviewed release.
+
+## Initial safety boundary
+
+- Requests only `tweet.read`, `users.read`, and `offline.access` during OAuth.
+- Exposes only read operations: recent-post search, public user lookup, and a user's posts.
+- Contains no publish, delete, like, follow, or DM tool.
+- Denies unconfigured operations by default and verifies the scopes returned by X.
+- Never logs or returns access or refresh tokens.
+
+## Development status
+
+This is a development scaffold, not a production deployment. OAuth state is in-memory and therefore suitable only for a single-process test deployment. Before production, use a shared expiring state store, a managed secret/KMS service, HTTPS, rate-limit/backoff handling, monitoring, and operational review.
+
+## Setup
+
+Requires Python 3.11+ and an X developer app with OAuth 2.0 enabled. Configure the callback URL to exactly match `X_REDIRECT_URI`.
+
+```bash
+cd x-mcp
+python -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev]'
+cp .env.example .env
+```
+
+Generate a Fernet key outside Git and store it in your secret manager as `TOKEN_ENCRYPTION_KEY`:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Run the OAuth callback and MCP stdio server separately:
+
+```bash
+uvicorn x_mcp.auth_app:app --host 127.0.0.1 --port 8787
+python -m x_mcp.server
+```
+
+Open `/oauth/start` on the callback service to connect X. Keep the callback behind HTTPS outside local development. Do not expose the MCP stdio process to the public internet.
+
+## OAuth scopes
+
+`tweet.read users.read offline.access`
+
+No write scopes are requested. Future write access would require explicit X re-authorisation and a separately reviewed implementation change. Existing read-tool contracts should remain unchanged.
+
+## Tests
+
+```bash
+pytest
+```
+
+X API availability, search access, rate limits, and returned data depend on the developer account's X API access tier.
