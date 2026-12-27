@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import time
 from pathlib import Path
@@ -15,9 +16,19 @@ class TokenStore:
     def __init__(self, path: Path):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.chmod(self.path.parent, 0o700)
+        except OSError:
+            pass
         self.cipher = Fernet(required_env("TOKEN_ENCRYPTION_KEY").encode("ascii"))
         with sqlite3.connect(self.path) as db:
+            db.execute("PRAGMA journal_mode=WAL")
             db.execute("CREATE TABLE IF NOT EXISTS oauth_tokens (account_key TEXT PRIMARY KEY, encrypted_payload BLOB NOT NULL, updated_at INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, encrypted_verifier BLOB NOT NULL, expires_at INTEGER NOT NULL)")
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
 
     def save(self, payload: dict[str, Any], account_key: str = "default") -> None:
         encrypted = self.cipher.encrypt(json.dumps(payload).encode("utf-8"))
@@ -30,3 +41,32 @@ class TokenStore:
         if row is None:
             return None
         return json.loads(self.cipher.decrypt(row[0]).decode("utf-8"))
+
+    def save_oauth_state(self, state: str, verifier: str, ttl_seconds: int = 600) -> None:
+        import hashlib
+
+        state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+        encrypted = self.cipher.encrypt(verifier.encode("utf-8"))
+        now = int(time.time())
+        with sqlite3.connect(self.path) as db:
+            db.execute("DELETE FROM oauth_states WHERE expires_at <= ?", (now,))
+            db.execute(
+                "INSERT INTO oauth_states(state_hash, encrypted_verifier, expires_at) VALUES(?,?,?)",
+                (state_hash, encrypted, now + ttl_seconds),
+            )
+
+    def consume_oauth_state(self, state: str) -> str | None:
+        import hashlib
+
+        state_hash = hashlib.sha256(state.encode("utf-8")).hexdigest()
+        with sqlite3.connect(self.path, timeout=10) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT encrypted_verifier, expires_at FROM oauth_states WHERE state_hash=?",
+                (state_hash,),
+            ).fetchone()
+            db.execute("DELETE FROM oauth_states WHERE state_hash=?", (state_hash,))
+            db.commit()
+        if row is None or int(row[1]) <= int(time.time()):
+            return None
+        return self.cipher.decrypt(row[0]).decode("utf-8")
