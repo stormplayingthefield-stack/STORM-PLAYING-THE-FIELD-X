@@ -12,7 +12,7 @@ Standalone, read-only X API connector for Storm Playing The Field. The MCP read-
 
 ## Development status
 
-This is a development scaffold, not a production deployment. OAuth state is in-memory and therefore suitable only for a single-process test deployment. Before production, use a shared expiring state store, a managed secret/KMS service, HTTPS, rate-limit/backoff handling, monitoring, and operational review.
+This is a security-hardened development scaffold, not a production deployment. OAuth state is persisted in SQLite, encrypted with the token-store Fernet key, expires after ten minutes, and is consumed once using a transaction. This supports multiple callback workers sharing the same protected SQLite database on one host; it is not a substitute for a managed shared database across hosts. Production still requires a managed secret/KMS service, protected persistent storage, HTTPS, MCP transport authentication, rate-limit/backoff handling, monitoring, and operational review.
 
 ## Setup
 
@@ -45,7 +45,7 @@ Open `/oauth/start` on the callback service to connect X. Keep the callback behi
 
 `tweet.read users.read offline.access`
 
-No write scopes are requested. Future write access would require explicit X re-authorisation and a separately reviewed implementation change. Existing read-tool contracts should remain unchanged.
+No write scopes are requested. The callback rejects unexpected grants, including `tweet.write`. Future write access would require explicit X re-authorisation and a separately reviewed implementation change. Existing read-tool contracts should remain unchanged.
 
 ## Tests
 
