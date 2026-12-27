@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import hmac
+import ipaddress
+import os
 from urllib.parse import urlparse
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from .oauth import build_authorization_url, exchange_code, validate_read_only_scopes
@@ -20,12 +23,35 @@ def _redirect_uri() -> str:
     return uri
 
 
+def _require_admin_access(request: Request) -> None:
+    configured_token = os.getenv("X_OAUTH_ADMIN_TOKEN")
+    authorization = request.headers.get("authorization", "")
+    if configured_token:
+        supplied = authorization.removeprefix("Bearer ").strip() if authorization.startswith("Bearer ") else ""
+        if not hmac.compare_digest(supplied, configured_token):
+            raise HTTPException(status_code=401, detail="OAuth initiation requires administrator authentication.")
+        return
+
+    # Safe local-development default. Never trust forwarded headers for this check.
+    client_host = request.client.host if request.client else ""
+    try:
+        is_loopback = ipaddress.ip_address(client_host).is_loopback
+    except ValueError:
+        is_loopback = client_host == "localhost"
+    if not is_loopback:
+        raise HTTPException(
+            status_code=503,
+            detail="Set X_OAUTH_ADMIN_TOKEN before exposing OAuth initiation beyond loopback.",
+        )
+
+
 def _store() -> TokenStore:
     return TokenStore(config_path("TOKEN_DB_PATH", "data/x_tokens.sqlite3"))
 
 
 @app.get("/oauth/start")
-async def oauth_start():
+async def oauth_start(request: Request):
+    _require_admin_access(request)
     url, state, verifier = build_authorization_url(_redirect_uri())
     _store().save_oauth_state(state, verifier, ttl_seconds=600)
     return RedirectResponse(url)
