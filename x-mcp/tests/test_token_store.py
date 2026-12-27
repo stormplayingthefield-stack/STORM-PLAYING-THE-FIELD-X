@@ -36,3 +36,18 @@ def test_expired_oauth_state_is_rejected(tmp_path, monkeypatch):
 
     store.save_oauth_state("expired-state-value-long-enough", "verifier", ttl_seconds=0)
     assert store.consume_oauth_state("expired-state-value-long-enough") is None
+
+
+def test_token_store_uses_private_directory_and_file_modes(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    if os.name == "nt":
+        return
+    key = Fernet.generate_key().decode()
+    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", key)
+    path = tmp_path / "private" / "tokens.sqlite3"
+    store = TokenStore(path)
+    store.save({"access_token": "test"})
+    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
