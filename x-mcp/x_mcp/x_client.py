@@ -13,8 +13,16 @@ from .token_store import TokenStore
 
 class XClient:
     def __init__(self):
-        self.store = TokenStore(config_path("TOKEN_DB_PATH", "data/x_tokens.sqlite3"))
+        self._store: TokenStore | None = None
         self.base = (env("X_API_BASE", "https://api.x.com/2") or "").rstrip("/")
+
+    @property
+    def store(self) -> TokenStore:
+        # Delay key/database access until a token operation is actually requested.
+        # This lets the MCP bridge start before an X account is connected.
+        if self._store is None:
+            self._store = TokenStore(config_path("TOKEN_DB_PATH", "data/x_tokens.sqlite3"))
+        return self._store
 
     async def _access_token(self) -> tuple[str, set[str]]:
         tokens = self.store.load()
