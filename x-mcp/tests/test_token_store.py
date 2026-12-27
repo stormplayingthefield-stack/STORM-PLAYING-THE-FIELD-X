@@ -14,3 +14,25 @@ def test_token_store_round_trip_and_encryption(tmp_path, monkeypatch):
     raw = path.read_bytes()
     assert b"secret-access" not in raw
     assert b"secret-refresh" not in raw
+
+
+def test_oauth_state_is_encrypted_single_use_and_expires(tmp_path, monkeypatch):
+    key = Fernet.generate_key().decode()
+    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", key)
+    path = tmp_path / "tokens.sqlite3"
+    store = TokenStore(path)
+
+    store.save_oauth_state("state-value-that-is-long-enough", "pkce-verifier-secret")
+    raw = path.read_bytes()
+    assert b"pkce-verifier-secret" not in raw
+    assert store.consume_oauth_state("state-value-that-is-long-enough") == "pkce-verifier-secret"
+    assert store.consume_oauth_state("state-value-that-is-long-enough") is None
+
+
+def test_expired_oauth_state_is_rejected(tmp_path, monkeypatch):
+    key = Fernet.generate_key().decode()
+    monkeypatch.setenv("TOKEN_ENCRYPTION_KEY", key)
+    store = TokenStore(tmp_path / "tokens.sqlite3")
+
+    store.save_oauth_state("expired-state-value-long-enough", "verifier", ttl_seconds=0)
+    assert store.consume_oauth_state("expired-state-value-long-enough") is None
