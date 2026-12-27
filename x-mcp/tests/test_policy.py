@@ -2,7 +2,6 @@ import pytest
 
 from x_mcp.policy import PermissionDenied, require_operation
 
-
 BASE_POLICY = {
     "permissions": {"read_users": True},
     "safety": {
