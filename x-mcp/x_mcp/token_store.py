@@ -16,19 +16,28 @@ class TokenStore:
     def __init__(self, path: Path):
         self.path = path
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.chmod(self.path.parent, 0o700)
-        except OSError:
-            pass
+        self._secure_path(self.path.parent, 0o700)
         self.cipher = Fernet(required_env("TOKEN_ENCRYPTION_KEY").encode("ascii"))
         with sqlite3.connect(self.path) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("CREATE TABLE IF NOT EXISTS oauth_tokens (account_key TEXT PRIMARY KEY, encrypted_payload BLOB NOT NULL, updated_at INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, encrypted_verifier BLOB NOT NULL, expires_at INTEGER NOT NULL)")
+        self._secure_path(self.path, 0o600)
+        # WAL/SHM files live inside the private 0700 directory. Tighten any
+        # sidecars already created; later sidecars inherit the protected directory.
+        for suffix in ("-wal", "-shm"):
+            sidecar = Path(f"{self.path}{suffix}")
+            if sidecar.exists():
+                self._secure_path(sidecar, 0o600)
+
+    @staticmethod
+    def _secure_path(path: Path, mode: int) -> None:
+        if os.name == "nt":
+            return
         try:
-            os.chmod(self.path, 0o600)
-        except OSError:
-            pass
+            os.chmod(path, mode)
+        except OSError as exc:
+            raise RuntimeError(f"Unable to secure permissions for {path.name}.") from exc
 
     def save(self, payload: dict[str, Any], account_key: str = "default") -> None:
         encrypted = self.cipher.encrypt(json.dumps(payload).encode("utf-8"))
