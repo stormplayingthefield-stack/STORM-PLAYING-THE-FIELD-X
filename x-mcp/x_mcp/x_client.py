@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import httpx
 
-from .oauth import refresh_access_token
+from .oauth import refresh_access_token, validate_read_only_scopes
 from .settings import config_path, env
 from .token_store import TokenStore
 
@@ -39,6 +39,9 @@ class XClient:
                 updated["refresh_token"] = refresh
             if not updated.get("scope"):
                 updated["scope"] = " ".join(sorted(previous_scopes))
+            refreshed_scopes = set((updated.get("scope") or "").split())
+            if not validate_read_only_scopes(refreshed_scopes):
+                raise RuntimeError("X token refresh returned an unexpected scope set; reconnect and review the grant.")
             self.store.save(updated)
             tokens = updated
         return str(tokens["access_token"]), set((tokens.get("scope") or "").split())
