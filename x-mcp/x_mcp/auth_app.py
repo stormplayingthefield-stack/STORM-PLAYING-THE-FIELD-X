@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
-from .oauth import build_authorization_url, exchange_code
+from .oauth import build_authorization_url, exchange_code, validate_read_only_scopes
 from .settings import config_path, required_env
 from .token_store import TokenStore
 
@@ -47,8 +47,7 @@ async def oauth_callback(
     try:
         tokens = await exchange_code(code, pending_verifier, _redirect_uri())
         granted = set((tokens.get("scope") or "").split())
-        required = {"tweet.read", "users.read", "offline.access"}
-        if not required.issubset(granted) or "tweet.write" in granted:
+        if not validate_read_only_scopes(granted):
             raise ValueError("X returned an unexpected OAuth scope set.")
         _store().save(tokens)
     except Exception as exc:
