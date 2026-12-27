@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+from typing import Any
+
 from mcp.server.fastmcp import FastMCP
 
-from .policy import load_yaml, require_operation
+from .audit import record_event
+from .policy import PermissionDenied, load_yaml, require_operation
 from .settings import config_path
 from .x_client import XClient
 
@@ -19,26 +23,57 @@ def _require(operation: str, scope: str) -> None:
     require_operation(operation, scope, granted, permissions)
 
 
+async def _audited_read(
+    operation: str,
+    scope: str,
+    action: Callable[[], Awaitable[dict[str, Any]]],
+) -> dict[str, Any]:
+    record_event(operation, "started")
+    try:
+        _require(operation, scope)
+    except PermissionDenied:
+        record_event(operation, "denied", "policy_denied")
+        raise
+    except RuntimeError:
+        record_event(operation, "denied", "not_connected")
+        raise
+    try:
+        result = await action()
+    except Exception:
+        # Provider exceptions can contain request details; deliberately do not log them.
+        record_event(operation, "failed", "provider_error")
+        raise
+    record_event(operation, "allowed")
+    return result
+
+
 @mcp.tool()
 async def x_search_posts(query: str, max_results: int = 10) -> dict:
     """Search recent public X posts. Availability depends on X API access tier."""
-    _require("search_posts", "tweet.read")
-    return await client.search_posts(query, max_results)
+    return await _audited_read(
+        "search_posts", "tweet.read",
+        lambda: client.search_posts(query, max_results),
+    )
 
 
 @mcp.tool()
 async def x_get_user(username: str) -> dict:
     """Retrieve a public X user profile by username."""
-    _require("read_users", "users.read")
-    return await client.user_by_username(username)
+    return await _audited_read(
+        "read_users", "users.read",
+        lambda: client.user_by_username(username),
+    )
 
 
 @mcp.tool()
 async def x_get_user_posts(user_id: str, max_results: int = 10) -> dict:
     """Retrieve recent posts for a public X user ID."""
-    _require("read_user_posts", "tweet.read")
-    return await client.user_posts(user_id, max_results)
+    return await _audited_read(
+        "read_user_posts", "tweet.read",
+        lambda: client.user_posts(user_id, max_results),
+    )
 
 
 if __name__ == "__main__":
-    mcp.run()
+    # Deliberately use MCP stdio only. Do not replace with an unauthenticated HTTP transport.
+    mcp.run(transport="stdio")
