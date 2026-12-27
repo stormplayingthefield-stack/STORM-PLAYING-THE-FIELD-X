@@ -11,6 +11,8 @@ from .settings import config_path, required_env
 from .token_store import TokenStore
 
 app = FastAPI(title="Storm X OAuth callback", docs_url=None, redoc_url=None)
+# Development-only, single-process state store. Replace with shared TTL storage before
+# running multiple workers or replicas; see README production checklist.
 _pending: dict[str, tuple[str, float]] = {}
 
 
@@ -38,9 +40,17 @@ async def oauth_start():
 
 
 @app.get("/oauth/callback")
-async def oauth_callback(code: str = Query(...), state: str = Query(...), error: str | None = None):
+async def oauth_callback(
+    state: str = Query(...),
+    code: str | None = None,
+    error: str | None = None,
+):
     if error:
+        # Do not reflect provider-supplied error descriptions into the response.
+        _pending.pop(state, None)
         raise HTTPException(status_code=400, detail="X authorisation was declined or failed.")
+    if not code:
+        raise HTTPException(status_code=400, detail="OAuth callback did not include an authorisation code.")
     pending = _pending.pop(state, None)
     if not pending or time.time() - pending[1] > 600:
         raise HTTPException(status_code=400, detail="OAuth state is invalid or expired.")
@@ -48,5 +58,6 @@ async def oauth_callback(code: str = Query(...), state: str = Query(...), error:
         tokens = await exchange_code(code, pending[0], _redirect_uri())
         _store().save(tokens)
     except Exception as exc:
+        # Do not return provider response bodies or credential details to the browser.
         raise HTTPException(status_code=502, detail="X token exchange or secure storage failed.") from exc
     return {"status": "connected", "message": "X authorisation stored securely. Read-only scopes only."}
