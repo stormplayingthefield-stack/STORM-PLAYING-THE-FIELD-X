@@ -3,9 +3,9 @@ import logging
 
 import pytest
 
+from x_mcp import server
 from x_mcp.audit import record_event
 from x_mcp.policy import PermissionDenied
-from x_mcp import server
 
 
 def test_audit_record_is_structured_and_excludes_sensitive_values(caplog):
@@ -37,9 +37,11 @@ async def test_denied_read_is_audited_and_action_is_not_called(monkeypatch, capl
         raise PermissionDenied("not allowed")
 
     monkeypatch.setattr(server, "_require", deny)
-    with caplog.at_level(logging.INFO, logger="storm_x_mcp.audit"):
-        with pytest.raises(PermissionDenied):
-            await server._audited_read("delete_post", "tweet.write", forbidden_action)
+    with (
+        caplog.at_level(logging.INFO, logger="storm_x_mcp.audit"),
+        pytest.raises(PermissionDenied),
+    ):
+        await server._audited_read("delete_post", "tweet.write", forbidden_action)
 
     events = [json.loads(record.message) for record in caplog.records]
     assert [event["outcome"] for event in events] == ["started", "denied"]
