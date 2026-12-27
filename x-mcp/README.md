@@ -15,9 +15,9 @@ Standalone, read-only X API connector for Storm Playing The Field. The MCP read-
 
 This is a security-hardened development scaffold, not a production deployment. OAuth state is persisted in SQLite, encrypted with the token-store Fernet key, expires after ten minutes, and is consumed once using a transaction. This supports multiple callback workers sharing the same protected SQLite database on one host; it is not a substitute for a managed shared database across hosts.
 
-The MCP server is deliberately **stdio-only**. It does not open a network listener; the local MCP host launches the process and communicates over its stdin/stdout pipes. Protect the host account, process environment, executable, and configuration with operating-system access controls. Do not wrap this process in an unauthenticated HTTP transport. The OAuth callback service is separate; run it bound to loopback for local use and place any production deployment behind authenticated administrative access and HTTPS.
+The MCP server is deliberately **stdio-only**. It does not open a network listener; the local MCP host launches the process and communicates over its stdin/stdout pipes. Protect the host account, process environment, executable, and configuration with operating-system access controls. Do not wrap this process in an unauthenticated HTTP transport. The OAuth callback service is separate. `/oauth/start` permits loopback callers only when `X_OAUTH_ADMIN_TOKEN` is unset; configure that secret and send it as `Authorization: Bearer ...` when the service is accessed remotely. Do not trust forwarded client-IP headers for this boundary. Use HTTPS for any non-local deployment.
 
-Production still requires a managed secret/KMS service, protected persistent storage (including SQLite WAL/SHM files), hardened OAuth initiation, rate-limit/backoff handling, monitoring, and operational review.
+Token storage creates a private 0700 data directory and restricts the database to 0600 on POSIX systems; SQLite sidecars remain protected by the directory. Production still requires a managed secret/KMS service, protected persistent storage, rate-limit/backoff handling, monitoring, and operational review. The shared admin bearer token is a minimal gate, not a substitute for SSO or a full administrative identity system.
 
 ## Setup
 
