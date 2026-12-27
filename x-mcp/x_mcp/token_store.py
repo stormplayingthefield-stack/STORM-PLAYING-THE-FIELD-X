@@ -18,10 +18,14 @@ class TokenStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._secure_path(self.path.parent, 0o700)
         self.cipher = Fernet(required_env("TOKEN_ENCRYPTION_KEY").encode("ascii"))
-        with sqlite3.connect(self.path) as db:
-            db.execute("PRAGMA journal_mode=WAL")
-            db.execute("CREATE TABLE IF NOT EXISTS oauth_tokens (account_key TEXT PRIMARY KEY, encrypted_payload BLOB NOT NULL, updated_at INTEGER NOT NULL)")
-            db.execute("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, encrypted_verifier BLOB NOT NULL, expires_at INTEGER NOT NULL)")
+        previous_umask = os.umask(0o077)
+        try:
+            with sqlite3.connect(self.path) as db:
+                db.execute("PRAGMA journal_mode=WAL")
+                db.execute("CREATE TABLE IF NOT EXISTS oauth_tokens (account_key TEXT PRIMARY KEY, encrypted_payload BLOB NOT NULL, updated_at INTEGER NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY, encrypted_verifier BLOB NOT NULL, expires_at INTEGER NOT NULL)
+        finally:
+            os.umask(previous_umask)")
         self._secure_path(self.path, 0o600)
         # WAL/SHM files live inside the private 0700 directory. Tighten any
         # sidecars already created; later sidecars inherit the protected directory.
