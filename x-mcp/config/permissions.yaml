@@ -1,0 +1,11 @@
+provider: x
+mode: read_only
+permissions:
+  search_posts: true
+  read_users: true
+  read_user_posts: true
+safety:
+  deny_unlisted_operations: true
+  writes_enabled: false
+  require_human_approval_for_future_writes: true
+  audit_all_actions: true
