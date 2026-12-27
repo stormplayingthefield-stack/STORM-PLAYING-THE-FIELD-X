@@ -1,4 +1,5 @@
 import pytest
+
 from x_mcp.policy import PermissionDenied, require_operation
 
 
