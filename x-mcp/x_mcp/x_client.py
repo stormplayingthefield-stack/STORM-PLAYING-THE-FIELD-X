@@ -25,9 +25,12 @@ class XClient:
             refresh = tokens.get("refresh_token")
             if not refresh:
                 raise RuntimeError("X access token expired and no refresh token is available; reconnect X.")
+            previous_scopes = set((tokens.get("scope") or "").split())
             updated = await refresh_access_token(refresh)
             if not updated.get("refresh_token"):
                 updated["refresh_token"] = refresh
+            if not updated.get("scope"):
+                updated["scope"] = " ".join(sorted(previous_scopes))
             self.store.save(updated)
             tokens = updated
         return str(tokens["access_token"]), set((tokens.get("scope") or "").split())
@@ -35,16 +38,30 @@ class XClient:
     async def get(self, path: str, params: dict[str, Any] | None = None) -> dict:
         token, _ = await self._access_token()
         async with httpx.AsyncClient(timeout=25) as client:
-            response = await client.get(f"{self.base}/{path.lstrip('/')}", params=params, headers={"Authorization": f"Bearer {token}"})
+            response = await client.get(
+                f"{self.base}/{path.lstrip('/')}",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
             response.raise_for_status()
             return response.json()
 
     async def search_posts(self, query: str, max_results: int = 10) -> dict:
-        return await self.get("tweets/search/recent", {"query": query, "max_results": max(10, min(max_results, 100)), "tweet.fields": "created_at,public_metrics,lang,author_id,conversation_id"})
+        return await self.get("tweets/search/recent", {
+            "query": query,
+            "max_results": max(10, min(max_results, 100)),
+            "tweet.fields": "created_at,public_metrics,lang,author_id,conversation_id",
+        })
 
     async def user_by_username(self, username: str) -> dict:
         safe = quote(username.lstrip("@"), safe="")
-        return await self.get(f"users/by/username/{safe}", {"user.fields": "description,public_metrics,verified,created_at"})
+        return await self.get(f"users/by/username/{safe}", {
+            "user.fields": "description,public_metrics,verified,created_at",
+        })
 
     async def user_posts(self, user_id: str, max_results: int = 10) -> dict:
-        return await self.get(f"users/{quote(user_id, safe='')}/tweets", {"max_results": max(5, min(max_results, 100)), "tweet.fields": "created_at,public_metrics,lang,conversation_id"})
+        safe_id = quote(user_id, safe="")
+        return await self.get(f"users/{safe_id}/tweets", {
+            "max_results": max(5, min(max_results, 100)),
+            "tweet.fields": "created_at,public_metrics,lang,conversation_id",
+        })
