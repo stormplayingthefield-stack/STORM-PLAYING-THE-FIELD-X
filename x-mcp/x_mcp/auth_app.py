@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
+from .audit import record_event
 from .oauth import build_authorization_url, exchange_code, validate_read_only_scopes
 from .settings import config_path, required_env
 from .token_store import TokenStore
@@ -32,7 +33,6 @@ def _require_admin_access(request: Request) -> None:
             raise HTTPException(status_code=401, detail="OAuth initiation requires administrator authentication.")
         return
 
-    # Safe local-development default. Never trust forwarded headers for this check.
     client_host = request.client.host if request.client else ""
     try:
         is_loopback = ipaddress.ip_address(client_host).is_loopback
@@ -51,9 +51,19 @@ def _store() -> TokenStore:
 
 @app.get("/oauth/start")
 async def oauth_start(request: Request):
-    _require_admin_access(request)
-    url, state, verifier = build_authorization_url(_redirect_uri())
-    _store().save_oauth_state(state, verifier, ttl_seconds=600)
+    try:
+        _require_admin_access(request)
+    except HTTPException:
+        record_event("oauth_start", "denied", "admin_auth_failed")
+        raise
+    record_event("oauth_start", "started")
+    try:
+        url, state, verifier = build_authorization_url(_redirect_uri())
+        _store().save_oauth_state(state, verifier, ttl_seconds=600)
+    except Exception:
+        record_event("oauth_start", "failed", "storage_error")
+        raise HTTPException(status_code=503, detail="OAuth initiation could not be prepared securely.") from None
+    record_event("oauth_start", "allowed")
     return RedirectResponse(url)
 
 
@@ -63,20 +73,26 @@ async def oauth_callback(
     code: str | None = None,
     error: str | None = None,
 ):
+    record_event("oauth_callback", "started")
     pending_verifier = _store().consume_oauth_state(state)
     if not pending_verifier:
+        record_event("oauth_callback", "denied", "invalid_state")
         raise HTTPException(status_code=400, detail="OAuth state is invalid, expired, or already used.")
     if error:
+        record_event("oauth_callback", "denied", "oauth_declined")
         raise HTTPException(status_code=400, detail="X authorisation was declined or failed.")
     if not code:
+        record_event("oauth_callback", "denied", "missing_code")
         raise HTTPException(status_code=400, detail="OAuth callback did not include an authorisation code.")
     try:
         tokens = await exchange_code(code, pending_verifier, _redirect_uri())
         granted = set((tokens.get("scope") or "").split())
         if not validate_read_only_scopes(granted):
-            raise ValueError("X returned an unexpected OAuth scope set.")
+            record_event("oauth_callback", "denied", "unexpected_scopes")
+            raise ValueError("Unexpected OAuth scope set.")
         _store().save(tokens)
-    except Exception as exc:
-        # Do not return provider response bodies or credential details to the browser.
-        raise HTTPException(status_code=502, detail="X token exchange or secure storage failed.") from exc
+    except Exception:
+        record_event("oauth_callback", "failed", "token_exchange_error")
+        raise HTTPException(status_code=502, detail="X token exchange or secure storage failed.") from None
+    record_event("oauth_callback", "allowed")
     return {"status": "connected", "message": "X authorisation stored securely. Read-only scopes only."}

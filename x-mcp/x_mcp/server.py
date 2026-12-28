@@ -6,6 +6,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP
 
 from .audit import record_event
+from .oauth import validate_read_only_scopes
 from .policy import PermissionDenied, load_yaml, require_operation
 from .settings import config_path
 from .x_client import XClient
@@ -20,6 +21,9 @@ def _require(operation: str, scope: str) -> None:
     if not tokens:
         raise RuntimeError("X is not connected. Complete OAuth at /oauth/start.")
     granted = set((tokens.get("scope") or "").split())
+    # Enforce the complete initial grant at every tool boundary, not only at OAuth.
+    if not validate_read_only_scopes(granted):
+        raise PermissionDenied("The stored X grant is not the approved read-only scope set.")
     require_operation(operation, scope, granted, permissions)
 
 
@@ -40,9 +44,9 @@ async def _audited_read(
     try:
         result = await action()
     except Exception:
-        # Provider exceptions can contain request details; deliberately do not log them.
+        # Do not propagate provider exceptions: they may contain response bodies or request data.
         record_event(operation, "failed", "provider_error")
-        raise
+        raise RuntimeError("X provider request failed. Check the protected audit log.") from None
     record_event(operation, "allowed")
     return result
 
