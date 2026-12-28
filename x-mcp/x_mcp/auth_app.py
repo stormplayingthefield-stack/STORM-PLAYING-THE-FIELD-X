@@ -60,7 +60,7 @@ async def oauth_start(request: Request):
     try:
         url, state, verifier = build_authorization_url(_redirect_uri())
         _store().save_oauth_state(state, verifier, ttl_seconds=600)
-    except Exception:
+    except Exception:  # noqa: BLE001 - sanitize all setup/storage failures at the HTTP boundary.
         record_event("oauth_start", "failed", "storage_error")
         raise HTTPException(status_code=503, detail="OAuth initiation could not be prepared securely.") from None
     record_event("oauth_start", "allowed")
@@ -91,7 +91,7 @@ async def oauth_callback(
             record_event("oauth_callback", "denied", "unexpected_scopes")
             raise ValueError("Unexpected OAuth scope set.")
         _store().save(tokens)
-    except Exception:
+    except Exception:  # noqa: BLE001 - prevent provider or storage details reaching the browser.
         record_event("oauth_callback", "failed", "token_exchange_error")
         raise HTTPException(status_code=502, detail="X token exchange or secure storage failed.") from None
     record_event("oauth_callback", "allowed")

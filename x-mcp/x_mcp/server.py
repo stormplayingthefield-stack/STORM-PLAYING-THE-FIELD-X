@@ -43,8 +43,7 @@ async def _audited_read(
         raise
     try:
         result = await action()
-    except Exception:
-        # Do not propagate provider exceptions: they may contain response bodies or request data.
+    except Exception:  # noqa: BLE001 - provider exceptions may contain response bodies or request data.
         record_event(operation, "failed", "provider_error")
         raise RuntimeError("X provider request failed. Check the protected audit log.") from None
     record_event(operation, "allowed")

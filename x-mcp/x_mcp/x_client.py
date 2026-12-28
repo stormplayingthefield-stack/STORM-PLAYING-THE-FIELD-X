@@ -37,7 +37,6 @@ class XClient:
 
     @property
     def store(self) -> TokenStore:
-        # Delay key/database access until a token operation is actually requested.
         if self._store is None:
             self._store = TokenStore(config_path("TOKEN_DB_PATH", "data/x_tokens.sqlite3"))
         return self._store
@@ -66,7 +65,7 @@ class XClient:
                 self.store.save(updated)
                 tokens = updated
                 record_event("oauth_refresh", "allowed")
-            except Exception:
+            except Exception:  # noqa: BLE001 - sanitize provider, scope and storage failures.
                 record_event("oauth_refresh", "failed", "refresh_error")
                 raise RuntimeError("X token refresh failed or returned an unsafe scope grant.") from None
         scopes = set((tokens.get("scope") or "").split())
@@ -110,14 +109,13 @@ class XClient:
                     await asyncio.sleep(self._retry_delay(response, attempt))
                     continue
                 if response.is_error:
-                    # Never include the provider response body in an exception.
                     raise RuntimeError(f"X provider returned HTTP {response.status_code}.")
                 try:
                     payload = response.json()
                 except ValueError:
                     raise RuntimeError("X provider returned an invalid JSON response.") from None
                 if not isinstance(payload, dict):
-                    raise RuntimeError("X provider returned an unexpected response shape.")
+                    raise TypeError("X provider returned an unexpected response shape.")
                 return payload
         raise RuntimeError("X provider request failed after bounded retries.")
 
