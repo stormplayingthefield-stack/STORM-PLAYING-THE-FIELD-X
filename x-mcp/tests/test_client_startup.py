@@ -1,3 +1,9 @@
+import time
+
+import pytest
+
+import x_mcp.x_client as x_client_module
+from x_mcp.oauth import SCOPES
 from x_mcp.x_client import XClient
 
 
@@ -9,15 +15,6 @@ def test_client_can_start_without_x_encryption_key(monkeypatch, tmp_path):
 
     assert client.base == "https://api.x.com/2"
     assert client._store is None
-
-
-import time
-
-import pytest
-
-import x_mcp.x_client as x_client_module
-from x_mcp.oauth import SCOPES
-from x_mcp.x_client import XClient
 
 
 class FakeStore:
