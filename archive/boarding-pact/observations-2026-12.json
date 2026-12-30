@@ -1,6 +1,6 @@
 {
   "spec": "boarding-pact-trust-layer/1",
-  "archive_date": "2026-12-23",
+  "archive_date": "2026-12-30",
   "subject_id": "oakley-chr83927",
   "vertiport_id": "id-hot-pd1-ce111435",
   "codename": "solid-001",
@@ -24,10 +24,29 @@
       },
       "k_epoch": "k-epoch-2026-12-22-starship-flight16",
       "observation_commit": "8a5736ec74ae1dbbbb71699eaec47484cf4204907160872f6515a52370734a88"
+    },
+    "observation_artemis3_pad_arrival": {
+      "spec": "boarding-pact-trust-layer/1",
+      "observation_id": "observation_artemis3_pad_arrival",
+      "subject_id": "oakley-chr83927",
+      "vertiport_id": "id-hot-pd1-ce111435",
+      "phenomenon": "Artemis III SLS short stack arrives at Launch Pad 39B after a 10-hour rollout from the Vehicle Assembly Building, ahead of a liquid-hydrogen tanking test",
+      "region": "Kennedy Space Center, Florida, US",
+      "source_uri": "https://ondomain.ai/l/5pd-j1",
+      "observed_at": "2026-12-28T21:00:00Z",
+      "layers": {
+        "physical": "SLS core stage and solid rocket boosters on the mobile launcher, carried about 4 miles by crawler-transporter 2 from the Vehicle Assembly Building to Launch Pad 39B",
+        "connectivity": "Redesigned quick-disconnect interfaces on the liquid-hydrogen umbilical line, to be verified by a tanking test at Launch Pad 39B",
+        "data_fusion": "NASA's reported departure shortly after 6 a.m. EST and arrival at about 4 p.m. EST on 28 December 2026, with arrival expressed as 21:00 UTC",
+        "application": "Pad arrival recorded as a sourced observation, with the tanking test and launch countdown practice still to follow"
+      },
+      "k_epoch": "k-epoch-2026-12-28-artemis3-pad-arrival",
+      "observation_commit": "2435a0026e2620ebf8e384a48417e394fbbac47ed83aea43357063b56fe1da8b"
     }
   },
   "notes": {
-    "starship_flight16": "First full recovery of an orbital rocket. Liftoff ~21:13Z 21 Dec 2026. Booster 23 catch ~21:20Z 21 Dec. Ship 43 catch ~19:45Z 22 Dec. Layers align with Unified Spec Physical/Connect/Data/Fusion/App and identity spine."
+    "starship_flight16": "First full recovery of an orbital rocket. Liftoff ~21:13Z 21 Dec 2026. Booster 23 catch ~21:20Z 21 Dec. Ship 43 catch ~19:45Z 22 Dec. Layers align with Unified Spec Physical/Connect/Data/Fusion/App and identity spine.",
+    "artemis3_pad_arrival": "Arrival time is NASA's approximate 4 p.m. EST. The commit attests to what the subject asserts, not to the event itself."
   },
   "solid_001": {
     "codename": "solid-001",
